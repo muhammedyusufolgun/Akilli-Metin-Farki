@@ -5,9 +5,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class Level(val label: String) {
-    WORD("Kelime"), CHAR("Karakter"), SENTENCE("Cümle"), LINE("Satır")
+    ALL("Tamamı"), WORD("Kelime"), CHAR("Karakter"), SENTENCE("Cümle"), LINE("Satır");
+    companion object {
+        val analysisLevels: List<Level> = listOf(WORD, CHAR, SENTENCE, LINE)
+    }
 }
-data class Options(val level: Level = Level.WORD, val ignoreCase: Boolean = false,
+data class Options(val level: Level = Level.ALL, val ignoreCase: Boolean = false,
                    val ignoreSpace: Boolean = false, val ignorePunctuation: Boolean = false)
 enum class Kind(val label: String) {
     SAME("Değişmedi"), ADD("Eklendi"), DELETE("Silindi"), CHANGE("Değiştirildi"), MOVE("Yeri değişti")
@@ -17,6 +20,8 @@ data class Result(val chunks: List<Chunk>, val similarity: Int, val approximate:
     val changes get() = chunks.filter { it.kind != Kind.SAME }
     fun count(kind: Kind) = chunks.count { it.kind == kind }
 }
+
+data class LevelResult(val level: Level, val result: Result)
 
 object DiffEngine {
     const val MAX_TEXT = 250_000
@@ -37,6 +42,7 @@ object DiffEngine {
     }
     private fun tokens(s: String, o: Options): List<Token> {
         val parts: Sequence<String> = when(o.level) {
+            Level.ALL -> error("Tamamı modu için compareLevels kullanın.")
             Level.WORD -> wordPattern.findAll(s).map { it.value }
             Level.LINE -> linePattern.findAll(s).map { it.value }.filter { it.isNotEmpty() }
             Level.CHAR -> sequence {
@@ -77,7 +83,16 @@ object DiffEngine {
         return result
     }
 
+    fun compareLevels(old: String, new: String, o: Options = Options()): List<LevelResult> {
+        val levels = if (o.level == Level.ALL) Level.analysisLevels else listOf(o.level)
+        return levels.map { level ->
+            if (Thread.currentThread().isInterrupted) throw InterruptedException()
+            LevelResult(level, compare(old, new, o.copy(level = level)))
+        }
+    }
+
     fun compare(old: String, new: String, o: Options): Result {
+        require(o.level != Level.ALL) { "Tamamı modu için compareLevels kullanın." }
         require(old.length <= MAX_TEXT && new.length <= MAX_TEXT) { "Her metin en fazla 250.000 karakter olabilir." }
         if (normalize(old, o) == normalize(new, o)) return Result(listOf(Chunk(Kind.SAME, old, new)), 100, false)
         val a = tokens(old, o)

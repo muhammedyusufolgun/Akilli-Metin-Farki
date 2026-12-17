@@ -2,6 +2,11 @@
 
 Türkçe, çevrimdışı çalışan Android metin karşılaştırma aracı. Android 8.0 (API 26) ve üzeri.
 
+## 1.2
+- Varsayılan Tamamı modu dört düzeyi (kelime, karakter, cümle, satır) birlikte hesaplar.
+- Sonuç ekranında düzeyler arasında geçiş, ayrı benzerlik ve fark blokları.
+- Tamamı modunda PDF ve Word dört bölüm, Excel dört ayrı çalışma sayfası içerir.
+
 ## 1.1
 - Beyaz kalın yazılı, siyah oval köşeli ve ortalanmış başlık.
 - Geçmiş ve geçmişe kaydet kontrolleri kaldırıldı; dışa aktarma tam genişlikte.
@@ -9,7 +14,7 @@ Türkçe, çevrimdışı çalışan Android metin karşılaştırma aracı. Andr
 
 ## Kullanım
 1. Orijinal ve yeni metin alanlarına yazın/yapıştırın veya TXT, DOCX, metin tabanlı PDF seçin.
-2. Kelime, karakter (Unicode kod noktası), cümle veya satır düzeyini seçin. İsteğe bağlı olarak Türkçe büyük/küçük harf, boşluk ve noktalamayı yok sayın.
+2. Varsayılan Tamamı seçeneği dört düzeyi birlikte analiz eder. İsterseniz yalnızca kelime, karakter (Unicode kod noktası), cümle veya satır düzeyini seçin. İsteğe bağlı olarak Türkçe büyük/küçük harf, boşluk ve noktalamayı yok sayın.
 3. Anlık analiz açıkken otomatik karşılaştırılır; ayrıca Karşılaştır düğmesi kullanılabilir. Birleştirilmiş/yan yana görünüm ve farklar arasında gezinme vardır.
 4. Kırmızı: silinen; yeşil: eklenen; sarı: değiştirilen; mavi: taşınan bloklar; gri: aynı.
 5. Raporu PDF, DOCX veya XLSX olarak cihazınızda seçtiğiniz konuma kaydedin.

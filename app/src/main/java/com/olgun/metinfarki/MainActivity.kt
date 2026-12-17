@@ -47,6 +47,8 @@ class MainActivity : Activity() {
     private lateinit var ignorePunct: CheckBox
     private lateinit var auto: CheckBox
     private lateinit var summary: TextView
+    private lateinit var detailSelector: LinearLayout
+    private val detailButtons=linkedMapOf<Level,TextView>()
     private lateinit var status: TextView
     private lateinit var oldCount: TextView
     private lateinit var newCount: TextView
@@ -60,13 +62,14 @@ class MainActivity : Activity() {
     private lateinit var resultContainer: LinearLayout
     private lateinit var resultScroll: ScrollView
     private lateinit var outer: ScrollView
-    private var result: Result?=null
-    private var resultOptions=Options()
+    private var analyses: List<LevelResult> = emptyList()
+    private var activeLevel=Level.WORD
+    private val result: Result? get() = analyses.firstOrNull { it.level == activeLevel }?.result
     private var sideBySide=false
     private var changeIndex=-1
     private val targets=mutableListOf<Pair<TextView,Int>>()
     private var targetUriSide=0
-    private var exportRequest: Triple<Result,Options,String>?=null
+    private var exportRequest: Pair<List<LevelResult>,String>?=null
     private var suppress=false
     private var loading=false
     private fun dp(n: Int)= (n*resources.displayMetrics.density+0.5f).toInt()
@@ -126,6 +129,7 @@ class MainActivity : Activity() {
         level=Spinner(this).apply {
             adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,Level.entries.map{it.label})
             contentDescription="Karşılaştırma düzeyi"
+            setSelection(Level.ALL.ordinal)
         }
         heading.addView(level)
         controls.put(heading)
@@ -147,6 +151,22 @@ class MainActivity : Activity() {
         val resultCard=card()
         resultCard.put(label("Karşılaştırma sonucu",17f,navy,true))
         summary=label("İki metni girin veya belge seçin.",14f,muted)
+        detailSelector=column().apply { visibility=View.GONE }
+        for (levels in Level.analysisLevels.chunked(2)) {
+            val choices=row()
+            levels.forEachIndexed { index, detail ->
+                val option=button(detail.label) {
+                    if (analyses.any { it.level == detail }) {
+                        activeLevel=detail
+                        renderResult()
+                    }
+                }
+                detailButtons[detail]=option
+                choices.weight(option, if(index==0) 0 else 6)
+            }
+            detailSelector.put(choices,top=5)
+        }
+        resultCard.put(detailSelector,top=4)
         resultCard.put(summary,top=7)
         for (group in listOf(listOf(Kind.ADD,Kind.DELETE,Kind.CHANGE),listOf(Kind.MOVE,Kind.SAME))) {
             val legend=row()
@@ -228,7 +248,7 @@ class MainActivity : Activity() {
     }
     private fun options()=Options(Level.entries[level.selectedItemPosition.coerceIn(0,Level.entries.lastIndex)],ignoreCase.isChecked,ignoreSpace.isChecked,ignorePunct.isChecked)
     private fun updateEnabled() {
-        val ready=result!=null && !loading
+        val ready=analyses.isNotEmpty() && !loading
         export.isEnabled=ready;export.alpha=if(ready)1f else 0.45f
         prev.isEnabled=targets.isNotEmpty();next.isEnabled=targets.isNotEmpty()
         prev.alpha=if(prev.isEnabled)1f else .45f;next.alpha=if(next.isEnabled)1f else .45f
@@ -236,7 +256,7 @@ class MainActivity : Activity() {
     private fun changed() {
         oldCount.text="${old.length()} karakter";newCount.text="${new.length()} karakter"
         serial++;task?.cancel(true);pending?.let{handler.removeCallbacks(it)}
-        result=null;loading=false
+        analyses=emptyList();loading=false
         renderResult()
         if(old.length()==0 && new.length()==0) { status.text="Metinler boş.";return }
         status.text=if(auto.isChecked) "Analiz bekleniyor…" else "Karşılaştırmaya hazır."
@@ -248,15 +268,15 @@ class MainActivity : Activity() {
         val a=old.text.toString();val b=new.text.toString()
         if(a.isEmpty()&&b.isEmpty()){toast("En az bir metin girin.");return}
         val o=options(); val version=++serial
-        loading=true;result=null;renderResult();status.text="Karşılaştırılıyor…"
+        loading=true;analyses=emptyList();renderResult();status.text=if(o.level==Level.ALL) "Dört analiz düzeyi karşılaştırılıyor…" else "Karşılaştırılıyor…"
         task=compute.submit {
             try {
-                val answer=DiffEngine.compare(a,b,o)
+                val answer=DiffEngine.compareLevels(a,b,o)
                 handler.post {
                     if(version!=serial||isFinishing||isDestroyed) return@post
-                    result=answer;resultOptions=o;loading=false;renderResult()
-                    status.text=if(answer.approximate)"Büyük metin: yaklaşık eşleştirme; fark blokları daha geniş olabilir." else
-                        if(answer.changes.isEmpty())"Seçili ayarlara göre fark bulunmadı." else "Farklar hazır • Oklarla değişiklikler arasında gezinin."
+                    analyses=answer
+                    if (answer.none { it.level==activeLevel }) activeLevel=answer.first().level
+                    loading=false;renderResult()
                     if(scroll) outer.post { outer.smoothScrollTo(0,(resultScroll.parent as View).top) }
                 }
             }catch(e:Exception){ handler.post{if(version==serial&&!isDestroyed){loading=false;status.text=e.message?:"Analiz başarısız.";updateEnabled()}} }
@@ -271,13 +291,28 @@ class MainActivity : Activity() {
             view.background=shape(if(selected) blue else Color.WHITE,if(selected) blue else border)
             view.isSelected=selected
         }
+        detailSelector.visibility=if(analyses.size>1) View.VISIBLE else View.GONE
+        for ((detail,view) in detailButtons) {
+            val analysis=analyses.firstOrNull { it.level==detail }?.result
+            val selected=detail==activeLevel
+            view.text=if(analysis==null) detail.label else "${detail.label} · %${analysis.similarity}"
+            view.contentDescription=detail.label
+            view.setTextColor(if(selected) Color.WHITE else blue)
+            view.background=shape(if(selected) blue else Color.WHITE,if(selected) blue else border)
+            view.isSelected=selected
+        }
         resultContainer.removeAllViews();targets.clear();changeIndex=-1
         val r=result
         if(r==null) {
             summary.text=if(loading)"Analiz yapılıyor…" else "İki metni karşılaştırın."
             resultContainer.addView(label(if(loading)"Karşılaştırma hazırlanıyor…" else "Sonuç burada görüntülenecek.",14f,muted))
         } else {
-            summary.text=ReportStyle.summary(r)
+            summary.text="${activeLevel.label} analizi\n"+ReportStyle.summary(r)
+            status.text=when {
+                r.approximate -> "Büyük metin: bu düzeyde yaklaşık eşleştirme kullanıldı."
+                r.changes.isEmpty() -> "Bu düzeyde fark bulunmadı."
+                else -> "Farklar hazır • Oklarla değişiklikler arasında gezinin."
+            }
             if(sideBySide) {
                 val left=resultText(); val right=resultText()
                 val a=SpannableStringBuilder("ORİJİNAL\n\n"); val b=SpannableStringBuilder("YENİ\n\n")
@@ -334,7 +369,7 @@ class MainActivity : Activity() {
         suppress=true;old.setText(b);new.setText(a);suppress=false;changed()
     }
     private fun clearAll() {
-        AlertDialog.Builder(this).setTitle("Metinleri temizle?").setMessage("Mevcut iki metin ve karşılaştırma sonucu silinecek. Kaydedilen geçmiş etkilenmez.")
+        AlertDialog.Builder(this).setTitle("Metinleri temizle?").setMessage("Mevcut iki metin ve karşılaştırma sonuçları silinecek.")
             .setNegativeButton("Vazgeç",null).setPositiveButton("Temizle"){_,_->suppress=true;old.text.clear();new.text.clear();suppress=false;changed()}.show()
     }
     private fun pick(which: Int) {
@@ -351,12 +386,12 @@ class MainActivity : Activity() {
         } ?: "dosya"
     }
     private fun chooseExport() {
-        val r=result?:return
+        val reports=analyses.takeIf{it.isNotEmpty()}?:return
         val kinds=arrayOf("Renkli PDF (.pdf)","Word (.docx)","Excel (.xlsx)")
-        AlertDialog.Builder(this).setTitle("Rapor dışarı aktar").setItems(kinds){_,which->
+        AlertDialog.Builder(this).setTitle(if(reports.size>1) "Tüm analizleri dışarı aktar" else "Rapor dışarı aktar").setItems(kinds){_,which->
             val ext=listOf("pdf","docx","xlsx")[which]
             val mime=listOf("application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")[which]
-            exportRequest=Triple(r,resultOptions,ext)
+            exportRequest=reports to ext
             try { startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE);type=mime;putExtra(Intent.EXTRA_TITLE,"Metin-Fark-Raporu.$ext")
             },11) } catch(e:Exception){exportRequest=null;toast("Dosya oluşturucu açılamadı.")}
@@ -377,13 +412,13 @@ class MainActivity : Activity() {
                 }catch(e:Exception){handler.post{if(!isDestroyed)toast(e.message?:"Dosya okunamadı.")}}
             }
         } else if(requestCode==11) {
-            val (r,o,ext)=exportRequest?:return
+            val (reports,ext)=exportRequest?:return
             exportRequest=null
             toast("Rapor hazırlanıyor…")
             io.submit {
                 try{
                     contentResolver.openOutputStream(uri,"w")?.use { out ->
-                        when(ext){"pdf"->Documents.writePdf(out,r,o);"docx"->Documents.writeWord(out,r,o);else->Documents.writeExcel(out,r,o)}
+                        when(ext){"pdf"->Documents.writePdf(out,reports);"docx"->Documents.writeWord(out,reports);else->Documents.writeExcel(out,reports)}
                     }?:error("Dosya oluşturulamadı.")
                     handler.post{if(!isDestroyed)toast("Rapor kaydedildi.")}
                 }catch(e:Exception){handler.post{if(!isDestroyed)toast(e.message?:"Rapor yazılamadı.")}}

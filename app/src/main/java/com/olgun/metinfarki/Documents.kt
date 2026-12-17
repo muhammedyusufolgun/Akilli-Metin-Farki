@@ -143,13 +143,12 @@ object Documents {
     private fun rel(target: String) = "$XML<Relationships xmlns=\"$PKG\"><Relationship Id=\"rId1\" Type=\"${REL}officeDocument\" Target=\"$target\"/></Relationships>"
     private fun color(k: Kind) = "%06X".format(ReportStyle.fg(k) and 0xFFFFFF)
     private fun background(k: Kind) = "%06X".format(ReportStyle.bg(k) and 0xFFFFFF)
-    fun writeWord(out: OutputStream, r: Result, o: Options) {
+    fun writeWord(out: OutputStream, reports: List<LevelResult>) {
         val document = buildString {
             append("$XML<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>")
             fun paragraph(s: String) { append("<w:p><w:r><w:t xml:space=\"preserve\">${esc(s)}</w:t></w:r></w:p>") }
             paragraph("Akıllı Metin Farkı - Karşılaştırma Raporu")
-            paragraph("Analiz: ${o.level.label} | ${ReportStyle.summary(r)}")
-            fun block(old: Boolean) {
+            fun block(r: Result, old: Boolean) {
                 paragraph(if(old) "ORİJİNAL METİN" else "YENİ METİN")
                 append("<w:p>")
                 for (c in r.chunks) {
@@ -167,7 +166,12 @@ object Documents {
                 }
                 append("</w:p>")
             }
-            block(true); block(false)
+            for ((index, entry) in reports.withIndex()) {
+                if (index>0) append("<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>")
+                paragraph("Analiz: ${entry.level.label}")
+                paragraph(ReportStyle.summary(entry.result))
+                block(entry.result,true); block(entry.result,false)
+            }
             append("<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"900\" w:right=\"900\" w:bottom=\"900\" w:left=\"900\"/></w:sectPr></w:body></w:document>")
         }
         ZipOutputStream(out).use { z ->
@@ -185,8 +189,9 @@ object Documents {
         }
         return list
     }
-    fun writeExcel(out: OutputStream, r: Result, o: Options) {
-        val sheet = buildString {
+    fun writeExcel(out: OutputStream, reports: List<LevelResult>) {
+        fun sheet(entry: LevelResult) = buildString {
+            val r=entry.result
             append("$XML<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cols><col min=\"1\" max=\"1\" width=\"25\" customWidth=\"1\"/><col min=\"2\" max=\"3\" width=\"65\" customWidth=\"1\"/></cols><sheetData>")
             var row=0
             fun line(a: String,b: String,c: String, style: Int) {
@@ -195,7 +200,8 @@ object Documents {
                 listOf(a,b,c).forEachIndexed { i, v -> append("<c r=\"${'A'+i}$row\" s=\"$style\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${esc(v)}</t></is></c>") }
                 append("</row>")
             }
-            line("Benzerlik: %${r.similarity}",o.level.label,if(r.approximate) "Yaklaşık eşleştirme" else "Normal eşleştirme",0)
+            line("Benzerlik: %${r.similarity}",entry.level.label,if(r.approximate) "Yaklaşık eşleştirme" else "Normal eşleştirme",0)
+            line("Fark blokları",ReportStyle.summary(r),"",0)
             line("Durum","Orijinal metin","Yeni metin",0)
             for (chunk in r.chunks) {
                 val a=slices(chunk.old); val b=slices(chunk.new)
@@ -213,41 +219,51 @@ object Documents {
             append("</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>")
         }
         ZipOutputStream(out).use { z ->
-            z.entry("[Content_Types].xml","$XML<Types xmlns=\"$CT\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>")
+            val sheets=reports.indices.joinToString("") { i -> "<Override PartName=\"/xl/worksheets/sheet${i+1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" }
+            val typeXml="$XML<Types xmlns=\"$CT\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>$sheets<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>"
+            z.entry("[Content_Types].xml",typeXml)
             z.entry("_rels/.rels",rel("xl/workbook.xml"))
-            z.entry("xl/workbook.xml","$XML<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"Farklar\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>")
-            z.entry("xl/_rels/workbook.xml.rels","$XML<Relationships xmlns=\"$PKG\"><Relationship Id=\"rId1\" Type=\"${REL}worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"${REL}styles\" Target=\"styles.xml\"/></Relationships>")
-            z.entry("xl/worksheets/sheet1.xml",sheet); z.entry("xl/styles.xml",styles)
+            val sheetTags=reports.mapIndexed { i,entry -> "<sheet name=\"${esc(entry.level.label)}\" sheetId=\"${i+1}\" r:id=\"rId${i+1}\"/>" }.joinToString("")
+            z.entry("xl/workbook.xml","$XML<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets>$sheetTags</sheets></workbook>")
+            val sheetRels=reports.indices.joinToString("") { i -> "<Relationship Id=\"rId${i+1}\" Type=\"${REL}worksheet\" Target=\"worksheets/sheet${i+1}.xml\"/>" }
+            z.entry("xl/_rels/workbook.xml.rels","$XML<Relationships xmlns=\"$PKG\">$sheetRels<Relationship Id=\"rId${reports.size+1}\" Type=\"${REL}styles\" Target=\"styles.xml\"/></Relationships>")
+            reports.forEachIndexed { i,entry -> z.entry("xl/worksheets/sheet${i+1}.xml",sheet(entry)) }
+            z.entry("xl/styles.xml",styles)
         }
     }
-    fun writePdf(out: OutputStream, r: Result, o: Options) {
-        val text = SpannableStringBuilder()
-        fun heading(s: String) {
-            val start=text.length; text.append(s).append("\n")
-            text.setSpan(StyleSpan(Typeface.BOLD),start,text.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        heading("Akıllı Metin Farkı - Karşılaştırma Raporu")
-        text.append("Analiz: ${o.level.label}\n").append(ReportStyle.summary(r)).append("\n\n")
-        heading("ORİJİNAL METİN")
-        r.chunks.forEach { ReportStyle.append(text,it.old,it.kind,true) }
-        text.append("\n\n"); heading("YENİ METİN")
-        r.chunks.forEach { ReportStyle.append(text,it.new,it.kind,false) }
+    fun writePdf(out: OutputStream, reports: List<LevelResult>) {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize=11f; color=Color.BLACK }
-        val layout=StaticLayout.Builder.obtain(text,0,text.length,paint,515).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build()
         val pdf=PdfDocument()
         try {
-            var line=0; var number=1
-            while(line<layout.lineCount) {
-                val top=layout.getLineTop(line)
-                var end=line+1
-                while(end<layout.lineCount && layout.getLineBottom(end)-top <= 750) end++
-                val bottom=layout.getLineBottom(end-1)
-                val p=pdf.startPage(PdfDocument.PageInfo.Builder(595,842,number).create())
-                val canvas=p.canvas
-                canvas.save(); canvas.clipRect(40f,40f,555f,40f+(bottom-top)); canvas.translate(40f,40f-top); layout.draw(canvas); canvas.restore()
-                canvas.drawText("Sayfa $number",40f,815f,paint)
-                pdf.finishPage(p)
-                number++; line=end
+            var number=1
+            for (entry in reports) {
+                val r=entry.result
+                val text=SpannableStringBuilder()
+                fun heading(s: String) {
+                    val start=text.length; text.append(s).append("\n")
+                    text.setSpan(StyleSpan(Typeface.BOLD),start,text.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                heading("Akıllı Metin Farkı - Karşılaştırma Raporu")
+                heading("Analiz: ${entry.level.label}")
+                text.append(ReportStyle.summary(r)).append("\n\n")
+                heading("ORİJİNAL METİN")
+                r.chunks.forEach { ReportStyle.append(text,it.old,it.kind,true) }
+                text.append("\n\n"); heading("YENİ METİN")
+                r.chunks.forEach { ReportStyle.append(text,it.new,it.kind,false) }
+                val layout=StaticLayout.Builder.obtain(text,0,text.length,paint,515).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build()
+                var line=0
+                while(line<layout.lineCount) {
+                    val top=layout.getLineTop(line)
+                    var end=line+1
+                    while(end<layout.lineCount && layout.getLineBottom(end)-top <= 750) end++
+                    val bottom=layout.getLineBottom(end-1)
+                    val p=pdf.startPage(PdfDocument.PageInfo.Builder(595,842,number).create())
+                    val canvas=p.canvas
+                    canvas.save(); canvas.clipRect(40f,40f,555f,40f+(bottom-top)); canvas.translate(40f,40f-top); layout.draw(canvas); canvas.restore()
+                    canvas.drawText("${entry.level.label} analizi • Sayfa $number",40f,815f,paint)
+                    pdf.finishPage(p)
+                    number++; line=end
+                }
             }
             pdf.writeTo(out)
         } finally { pdf.close() }
