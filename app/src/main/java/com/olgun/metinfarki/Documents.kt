@@ -233,7 +233,7 @@ object Documents {
         text.append("\n\n"); heading("YENİ METİN")
         r.chunks.forEach { ReportStyle.append(text,it.new,it.kind,false) }
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize=11f; color=Color.BLACK }
-        val layout=StaticLayout.Builder.obtain(text,0,text.length,515,paint).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build()
+        val layout=StaticLayout.Builder.obtain(text,0,text.length,paint,515).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build()
         val pdf=PdfDocument()
         try {
             var line=0; var number=1
