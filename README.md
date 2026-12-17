@@ -2,6 +2,10 @@
 
 Türkçe, çevrimdışı çalışan Android metin karşılaştırma aracı. Android 8.0 (API 26) ve üzeri.
 
+## 1.3
+- Beyaz zemin, ince mavi çerçeveli belge ve ortalanmış Metin / Fark yazılı uygulama simgesi.
+- Önceki karşılaştırma ve raporlama işlevleri korunmuştur.
+
 ## 1.2
 - Varsayılan Tamamı modu dört düzeyi (kelime, karakter, cümle, satır) birlikte hesaplar.
 - Sonuç ekranında düzeyler arasında geçiş, ayrı benzerlik ve fark blokları.

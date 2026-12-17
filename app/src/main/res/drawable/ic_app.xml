@@ -1,8 +1,12 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#075985" android:pathData="M0,0h108v108h-108z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M23,18h42l20,20v52H23z"/>
-    <path android:fillColor="#BAE6FD" android:pathData="M65,18v20h20z"/>
-    <path android:strokeColor="#DC2626" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M33,46h32M34,58h15"/>
-    <path android:strokeColor="#16A34A" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M34,71h38M53,58h13M60,51v14"/>
-    <path android:strokeColor="#0284C7" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M35,80h25"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M0,0H108V108H0Z"/>
+    <path android:fillColor="#FFFFFF" android:strokeColor="#0284C7" android:strokeWidth="1.8" android:strokeLineJoin="round" android:pathData="M24,13H65L84,32V95H24Z"/>
+    <path android:fillColor="#E0F2FE" android:strokeColor="#0284C7" android:strokeWidth="1.8" android:strokeLineJoin="round" android:pathData="M65,13V32H84Z"/>
+    <!-- Metin: centered outlined lettering, independent of the device font. -->
+    <path android:fillColor="#00000000" android:strokeColor="#0F172A" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M33,45V34L37.5,40L42,34V45 M45.5,41H52.5Q52.5,37 49,37Q45.5,37 45.5,41Q45.5,45 49,45Q51.5,45 52.5,44 M56,34.5V42Q56,45 59,45M54,37.5H60 M63,38V45M63,34.5h0.1 M67,45V37M67,40Q67,37 70.5,37Q74,37 74,41V45"/>
+    <!-- Preserve the comparison motif: deleted and added text. -->
+    <path android:fillColor="#00000000" android:strokeColor="#DC2626" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M34,54H42M48,54H73"/>
+    <path android:fillColor="#00000000" android:strokeColor="#16A34A" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M34,65H42M38,61V69M48,65H73"/>
+    <!-- Fark: centered below the comparison marks. -->
+    <path android:fillColor="#00000000" android:strokeColor="#0F172A" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M36,87V76H44M36,81H42.5 M47,79.5Q50,77.5 53,79Q54,80 54,83V87 M54,83Q51,81 48,83Q46,85 48,87Q51,88 54,85.5 M58,87V79M58,82Q59.5,79 63,79 M66,87V76M73,79L66,83.5L73,87"/>
 </vector>
