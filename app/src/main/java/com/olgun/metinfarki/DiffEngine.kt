@@ -102,12 +102,14 @@ object DiffEngine {
             }
         }
         fun equal(i: Int, j: Int) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedException()
             if (!isSame) flush()
             isSame = true
             sameA.append(a[i].raw); sameB.append(b[j].raw)
             matched += a[i].key.length
         }
         fun different(i: Int?, j: Int?) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedException()
             if (isSame) flush()
             isSame = false
             i?.let { changedA.append(a[it].raw) }
@@ -128,6 +130,7 @@ object DiffEngine {
                 val dp = IntArray((n + 1) * width)
                 remaining -= (n + 1L) * (m + 1L)
                 for (u in n - 1 downTo 0) for (v in m - 1 downTo 0) {
+                    if (v == m - 1 && Thread.currentThread().isInterrupted) throw InterruptedException()
                     dp[u*width + v] = if (a[i+u].key == b[j+v].key) 1 + dp[(u+1)*width+v+1]
                         else maxOf(dp[(u+1)*width+v], dp[u*width+v+1])
                 }
