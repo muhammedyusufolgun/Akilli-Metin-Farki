@@ -24,8 +24,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
-import java.text.DateFormat
-import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
@@ -56,12 +54,12 @@ class MainActivity : Activity() {
     private lateinit var next: TextView
     private lateinit var position: TextView
     private lateinit var compare: TextView
-    private lateinit var save: TextView
     private lateinit var export: TextView
+    private lateinit var mergedMode: TextView
+    private lateinit var parallelMode: TextView
     private lateinit var resultContainer: LinearLayout
     private lateinit var resultScroll: ScrollView
     private lateinit var outer: ScrollView
-    private lateinit var history: History
     private var result: Result?=null
     private var resultOptions=Options()
     private var sideBySide=false
@@ -98,7 +96,6 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PDFBoxResourceLoader.init(applicationContext)
-        history=History(this)
         // Suppress sensitive input snapshots in the system overview and screenshot captures.
         window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         if(android.os.Build.VERSION.SDK_INT>=30) window.setDecorFitsSystemWindows(false)
@@ -107,15 +104,13 @@ class MainActivity : Activity() {
             val found=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
             v.setPadding(dp(14)+found.left,dp(10)+found.top,dp(14)+found.right,dp(8)+found.bottom);insets
         }
-        val header=card()
-        val mark=row()
-        mark.addView(ImageView(this).apply { setImageResource(com.olgun.metinfarki.R.drawable.ic_app) },LinearLayout.LayoutParams(dp(44),dp(44)))
-        val headings=column()
-        headings.put(label("Akıllı Metin Farkı",20f,navy,true))
-        headings.put(label("Metin Fark Renklendir",12f,muted))
-        mark.addView(headings,LinearLayout.LayoutParams(0,-2,1f).apply { marginStart=dp(10) })
-        mark.addView(button("Geçmiş"){ showHistory() },LinearLayout.LayoutParams(-2,-2))
-        header.put(mark)
+        val header=label("Akıllı Metin Farkı",22f,Color.WHITE,true).apply {
+            gravity=Gravity.CENTER
+            minHeight=dp(60)
+            setPadding(dp(14),dp(13),dp(14),dp(13))
+            background=shape(Color.BLACK,Color.BLACK,20)
+            if(android.os.Build.VERSION.SDK_INT>=28) isAccessibilityHeading=true
+        }
         root.put(header)
         outer=ScrollView(this).apply { isFillViewport=false; isVerticalScrollBarEnabled=false }
         root.addView(outer,LinearLayout.LayoutParams(-1,0,1f).apply { topMargin=dp(8) })
@@ -164,9 +159,9 @@ class MainActivity : Activity() {
             resultCard.put(legend,top=5)
         }
         val modes=row()
-        val merged=button("Birleştirilmiş"){sideBySide=false; renderResult()}
-        val parallel=button("Yan yana"){sideBySide=true;renderResult()}
-        modes.weight(merged);modes.weight(parallel,6);resultCard.put(modes,top=8)
+        mergedMode=button("Birleştirilmiş"){sideBySide=false; renderResult()}
+        parallelMode=button("Yan yana"){sideBySide=true;renderResult()}
+        modes.weight(mergedMode);modes.weight(parallelMode,6);resultCard.put(modes,top=8)
         val nav=row()
         prev=button("‹ Önceki"){ move(-1) }
         next=button("Sonraki ›"){ move(1) }
@@ -176,10 +171,8 @@ class MainActivity : Activity() {
         resultContainer=row().apply { gravity=Gravity.TOP;setPadding(dp(9),dp(9),dp(9),dp(9)) }
         resultScroll.addView(resultContainer,ViewGroup.LayoutParams(-1,-2))
         resultCard.put(resultScroll,height=300,top=8)
-        val report=row()
-        save=button("Geçmişe kaydet"){ saveHistory() }
         export=button("Dışarı aktar",true){ chooseExport() }
-        report.weight(save);report.weight(export,6);resultCard.put(report,top=8)
+        resultCard.put(export,top=8)
         status=label("",12f,muted)
         resultCard.put(status,top=6)
         content.put(resultCard,top=10)
@@ -236,7 +229,7 @@ class MainActivity : Activity() {
     private fun options()=Options(Level.entries[level.selectedItemPosition.coerceIn(0,Level.entries.lastIndex)],ignoreCase.isChecked,ignoreSpace.isChecked,ignorePunct.isChecked)
     private fun updateEnabled() {
         val ready=result!=null && !loading
-        listOf(save,export).forEach { it.isEnabled=ready;it.alpha=if(ready)1f else 0.45f }
+        export.isEnabled=ready;export.alpha=if(ready)1f else 0.45f
         prev.isEnabled=targets.isNotEmpty();next.isEnabled=targets.isNotEmpty()
         prev.alpha=if(prev.isEnabled)1f else .45f;next.alpha=if(next.isEnabled)1f else .45f
     }
@@ -273,6 +266,11 @@ class MainActivity : Activity() {
         setTextIsSelectable(true);setLineSpacing(dp(3).toFloat(),1f);setHorizontallyScrolling(false)
     }
     private fun renderResult() {
+        listOf(mergedMode to !sideBySide,parallelMode to sideBySide).forEach { (view,selected) ->
+            view.setTextColor(if(selected) Color.WHITE else blue)
+            view.background=shape(if(selected) blue else Color.WHITE,if(selected) blue else border)
+            view.isSelected=selected
+        }
         resultContainer.removeAllViews();targets.clear();changeIndex=-1
         val r=result
         if(r==null) {
@@ -391,38 +389,6 @@ class MainActivity : Activity() {
                 }catch(e:Exception){handler.post{if(!isDestroyed)toast(e.message?:"Rapor yazılamadı.")}}
             }
         }
-    }
-    private fun saveHistory() {
-        if(result==null)return
-        val item=HistoryItem(System.currentTimeMillis(),old.text.toString(),new.text.toString(),resultOptions)
-        AlertDialog.Builder(this).setTitle("Geçmişe kaydet").setMessage("İki metin bu cihazda şifreli olarak saklanır. Son 15 kayıt tutulur.")
-            .setNegativeButton("Vazgeç",null).setPositiveButton("Kaydet"){_,_->io.submit{
-                try{history.save(item);handler.post{if(!isDestroyed)toast("Geçmişe kaydedildi.")}}
-                catch(e:Exception){handler.post{if(!isDestroyed)toast("Geçmiş kaydedilemedi.")}}
-            }}.show()
-    }
-    private fun showHistory() {
-        io.submit {
-            try{
-                val entries=history.read()
-                handler.post {
-                    if(isDestroyed)return@post
-                    val builder=AlertDialog.Builder(this).setTitle("Karşılaştırma geçmişi")
-                    if(entries.isEmpty())builder.setMessage("Kaydedilmiş karşılaştırma yok.")
-                    else builder.setItems(entries.map{DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(it.date))+" • "+it.options.level.label+" • "+it.old.length+"/"+it.new.length+" karakter"}.toTypedArray()){_,index->
-                        val item=entries[index]
-                        suppress=true;old.setText(item.old);new.setText(item.new);level.setSelection(item.options.level.ordinal)
-                        ignoreCase.isChecked=item.options.ignoreCase;ignoreSpace.isChecked=item.options.ignoreSpace;ignorePunct.isChecked=item.options.ignorePunctuation
-                        suppress=false;changed();compareNow(false)
-                    }
-                    builder.setNegativeButton("Kapat",null).setNeutralButton("Tümünü sil"){_,_->confirmHistoryClear()}.show()
-                }
-            }catch(e:Exception){handler.post{if(!isDestroyed)AlertDialog.Builder(this).setTitle("Geçmiş açılamadı").setMessage("Şifreli kayıtlar okunamıyor. İsterseniz tümünü silebilirsiniz.").setNegativeButton("Kapat",null).setPositiveButton("Sil"){_,_->confirmHistoryClear()}.show()}}
-        }
-    }
-    private fun confirmHistoryClear() {
-        AlertDialog.Builder(this).setTitle("Tüm geçmişi sil?").setMessage("Bu işlem geri alınamaz.").setNegativeButton("Vazgeç",null)
-            .setPositiveButton("Sil"){_,_->io.submit{try{history.clear();handler.post{if(!isDestroyed)toast("Geçmiş silindi.")}}catch(e:Exception){handler.post{if(!isDestroyed)toast("Geçmiş silinemedi.")}}}}.show()
     }
     override fun onDestroy() {
         pending?.let{handler.removeCallbacks(it)}

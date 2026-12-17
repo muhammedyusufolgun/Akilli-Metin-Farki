@@ -2,12 +2,17 @@
 
 Türkçe, çevrimdışı çalışan Android metin karşılaştırma aracı. Android 8.0 (API 26) ve üzeri.
 
+## 1.1
+- Beyaz kalın yazılı, siyah oval köşeli ve ortalanmış başlık.
+- Geçmiş ve geçmişe kaydet kontrolleri kaldırıldı; dışa aktarma tam genişlikte.
+- Seçili karşılaştırma görünümü mavi arka planla belirgin.
+
 ## Kullanım
 1. Orijinal ve yeni metin alanlarına yazın/yapıştırın veya TXT, DOCX, metin tabanlı PDF seçin.
 2. Kelime, karakter (Unicode kod noktası), cümle veya satır düzeyini seçin. İsteğe bağlı olarak Türkçe büyük/küçük harf, boşluk ve noktalamayı yok sayın.
 3. Anlık analiz açıkken otomatik karşılaştırılır; ayrıca Karşılaştır düğmesi kullanılabilir. Birleştirilmiş/yan yana görünüm ve farklar arasında gezinme vardır.
 4. Kırmızı: silinen; yeşil: eklenen; sarı: değiştirilen; mavi: taşınan bloklar; gri: aynı.
-5. Raporu PDF, DOCX veya XLSX olarak cihazınızda seçtiğiniz konuma kaydedin. Geçmişi yalnızca isteyerek kaydedin veya silin.
+5. Raporu PDF, DOCX veya XLSX olarak cihazınızda seçtiğiniz konuma kaydedin.
 
 ## Analiz ve sınırlar
 - Benzerlik, eşleşen normalize edilmiş karakterlerin iki metnin toplam normalize edilmiş uzunluğuna göre Dice oranıdır. Aynı metin %100.
@@ -17,7 +22,7 @@ Türkçe, çevrimdışı çalışan Android metin karşılaştırma aracı. Andr
 - Metinleri görüntüleyip karşılaştırır; orijinal Word/PDF biçimlendirmesini eşleştirmez.
 
 ## Güvenlik
-INTERNET veya dosya depolama izni yoktur. Android belge seçici üzerinden yalnızca seçilen dosyalara erişir. Otomatik kayıt, analitik ve sunucu yoktur. İsteğe bağlı son 15 geçmiş kaydı Android Keystore AES-256-GCM ile uygulamanın özel alanında şifrelenir. Yedekleme ve ekran yakalama kapalıdır. Dışarı aktarılan belgeler şifreli değildir; kaydedilen konumu kullanıcı yönetir. Klavye ve dosya sağlayıcılarının bağımsız davranışları uygulamanın kontrolünde değildir.
+INTERNET veya dosya depolama izni yoktur. Android belge seçici üzerinden yalnızca seçilen dosyalara erişir. Otomatik kayıt, analitik ve sunucu yoktur. 1.1 sürümünde geçmiş arayüzü ve yeni geçmiş kaydı kaldırıldı. Önceki sürümden kalan şifreli geçmiş kayıtları uygulama tarafından değiştirilmez veya otomatik silinmez. Yedekleme ve ekran yakalama kapalıdır. Dışarı aktarılan belgeler şifreli değildir; kaydedilen konumu kullanıcı yönetir. Klavye ve dosya sağlayıcılarının bağımsız davranışları uygulamanın kontrolünde değildir.
 
 ## Derleme
 JDK 17, Android SDK 35, Gradle 8.10.2 ile:
